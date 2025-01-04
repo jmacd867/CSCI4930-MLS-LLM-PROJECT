@@ -29,19 +29,22 @@ class Contract:
 class Player:
     """Represents a football player's data."""
     def __init__(self, name: str, positions: List[str], league_name: str, 
-                 league_country: str, contract: Contract, attributes: Dict[str, str]):
+                 league_country: str, contract: Contract, attributes: Dict[str, str],
+                 club_name: Optional[str] = None):
         self.name = name
         self.positions = positions
         self.league_name = league_name
         self.league_country = league_country
         self.contract = contract
         self.attributes = attributes
+        self.club_name = club_name
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             'Player': self.name,
             'Position': ', '.join(self.positions),
             'League': f"{self.league_name} ({self.league_country})",
+            'Club': self.club_name,
             'Contract Start': self.contract.start_date,
             'Contract End': self.contract.end_date,
             **self.attributes
@@ -80,6 +83,17 @@ class PlayerScraper:
         except Exception as e:
             logger.warning(f"Error extracting contract: {e}")
             return Contract()
+
+    def _get_club_name(self, row: Tag) -> Optional[str]:
+        """Extract club name from the row."""
+        try:
+            club_link = row.find('a', href=lambda href: href and '/team/' in href)
+            if club_link:
+                return club_link.text.strip()
+            return None
+        except Exception as e:
+            logger.warning(f"Error extracting club name: {e}")
+            return None
 
     def _get_attributes(self, row: Tag) -> Dict[str, str]:
         attributes = {}
@@ -121,7 +135,8 @@ class PlayerScraper:
                         league_name=leagues[self.league_id]['name'],
                         league_country=leagues[self.league_id]['country'],
                         contract=self._get_contract(row),
-                        attributes=self._get_attributes(row)
+                        attributes=self._get_attributes(row),
+                        club_name=self._get_club_name(row)
                     )
 
                     self.players.append(player.to_dict())
